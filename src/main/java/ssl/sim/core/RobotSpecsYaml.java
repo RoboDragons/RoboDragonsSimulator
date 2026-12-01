@@ -66,11 +66,16 @@ public final class RobotSpecsYaml {
         DOC.put("rollerSpringK", "Roller damper spring stiffness [N/m]");
         DOC.put("rollerPreload", "Roller damper spring preload force [N]");
         DOC.put("rollerDampingC", "Roller damper damping coefficient [N s/m]");
-        DOC.put("rollerSlideMass", "Mass of the sliding roller assembly [kg]");
+        DOC.put("rollerSlideMass", "Mass of the moving roller assembly as felt at the roller axis [kg]; for a hinged assembly: its moment of inertia about the hinge / (hinge-roller distance)^2");
+        DOC.put("rollerPivotDepth", "Hinged roller damper: distance of the hinge below the roller axis [m]; the assembly swings rearwards about it and the roller moves back and slightly down (rollerStroke is the arc length); 0 = the roller slides straight back");
+        DOC.put("rollerPivotX", "Hinged roller damper: hinge position along the robot's x axis relative to the roller axis, forward positive [m]");
+        DOC.put("rollerSinkSpinFactor", "Roller damper: share of the roller surface speed added to the hit speed when deciding whether the roller sinks [-]; a fast spinning roller then throws the ball out at a lower approach speed (0 = hit speed only)");
+        DOC.put("rollerSinkFrictionScale", "Roller damper: factor on the roller rubber friction while the roller is pushed back after a hard hit [-]; < 1 lets a thrown-out ball roll away instead of being spun back (1 = unchanged)");
         DOC.put("rollerSinkSpeed", "Roller damper: the roller only sinks back when the ball hits it faster than this [m/s] and is held rigidly otherwise (0 = always free)");
         DOC.put("dribblerMotorKt", "Dribbler motor torque constant [Nm/A] (= back-EMF constant [V s/rad]); the roller is driven at a constant voltage kt * target speed");
         DOC.put("dribblerMotorResistance", "Dribbler motor winding resistance [ohm]; higher = the roller slows down more under load");
         DOC.put("dribblerMotorMaxCurrent", "Dribbler motor current limit [A]; limits the torque that spins up a captured ball");
+        DOC.put("dribblerSpeedGain", "Proportional gain of the dribbler speed controller [V s/rad]: extra voltage to hold the commanded speed under load, up to the supply voltage; 0 = constant voltage (no controller)");
         DOC.put("rollerInertia", "Moment of inertia of the dribbler roller without the motor rotor [kg m^2]");
         DOC.put("kickerStroke", "Kicker plate stroke [m]");
         DOC.put("kickReach", "Largest gap between the kicker plate and the ball for which a kick still reaches it; the stroke is extended over the gap [m]");

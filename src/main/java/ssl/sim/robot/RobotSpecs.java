@@ -96,14 +96,27 @@ public class RobotSpecs {
     public double rollerPreload = 1.0;
     public double rollerDampingC = 20;
     public double rollerSlideMass = 0.03;
+    /**
+     * Hinged roller damper: distance of the hinge below the roller axis [m]; the roller assembly swings rearwards about the hinge
+     * (the roller moves back and slightly down along an arc). 0 = the roller slides straight back.
+     */
+    public double rollerPivotDepth = 0.0;
+    /** Hinged roller damper: hinge position along the robot's x axis relative to the roller axis, forward positive [m]. */
+    public double rollerPivotX = 0.0;
     /** With the roller damper: the roller only sinks back when the ball hits it faster than this [m/s] (0 = always free). */
     public double rollerSinkSpeed = 0.0;
+    /** Share of the roller surface speed added to the hit speed when deciding whether the roller sinks [-] (0 = hit speed only). */
+    public double rollerSinkSpinFactor = 0.0;
+    /** Factor on the roller rubber friction while the roller is pushed back after a hard hit [-] (1 = unchanged). */
+    public double rollerSinkFrictionScale = 1.0;
     /** Dribbler motor torque constant [Nm/A] (= back-EMF constant [V s/rad]). */
     public double dribblerMotorKt = 0.0095;
     /** Dribbler motor winding resistance [ohm]. */
     public double dribblerMotorResistance = 0.5;
     /** Dribbler motor current limit [A]. */
     public double dribblerMotorMaxCurrent = 15.0;
+    /** Proportional gain of the dribbler speed controller [V s/rad]; 0 = constant voltage (no controller). */
+    public double dribblerSpeedGain = 0.0;
     /** Moment of inertia of the dribbler roller (without the motor rotor) [kg m^2]. */
     public double rollerInertia = 5.0e-6;
     /** Plate stroke [m] of the kicker. */
@@ -253,10 +266,15 @@ public class RobotSpecs {
         s.rollerPreload = rollerPreload;
         s.rollerDampingC = rollerDampingC;
         s.rollerSlideMass = rollerSlideMass;
+        s.rollerPivotDepth = rollerPivotDepth;
+        s.rollerPivotX = rollerPivotX;
         s.rollerSinkSpeed = rollerSinkSpeed;
+        s.rollerSinkSpinFactor = rollerSinkSpinFactor;
+        s.rollerSinkFrictionScale = rollerSinkFrictionScale;
         s.dribblerMotorKt = dribblerMotorKt;
         s.dribblerMotorResistance = dribblerMotorResistance;
         s.dribblerMotorMaxCurrent = dribblerMotorMaxCurrent;
+        s.dribblerSpeedGain = dribblerSpeedGain;
         s.rollerInertia = rollerInertia;
         s.kickerStroke = kickerStroke;
         s.kickReach = kickReach;
