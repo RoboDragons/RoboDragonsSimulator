@@ -92,6 +92,8 @@ body acceleration `(v_cmd - v) / tau` with tau = 5 ms / ln 2 (half the error per
 `"MOTOR"` keeps the wheel-level model (DC motor + PI + traction).
 `realism` (default "Realistic", also `--realism`) applies the ER-Force realism presets: vision delay 35 ms, vision every 15 ms, position/orientation noise, detection dropouts,
 robot command loss, command delay and robot rotation error (Realistic: 1.3 mm / 10 mrad / 3 % loss / 0.5). JSON fields override the preset.
+Realistic also hides the ball from a camera while a robot or a wall is in the line of sight to its centre (`cameras.ballOcclusion`).
+In every preset an airborne ball is reported where the line of sight from the camera meets the field (at the height of a resting ball's centre), so each camera reports its own position.
 Clients must re-send commands (< 0.1 s), as with ER-Force. Comparison with the old model: docs/server_investigation/force_start_er_model.png
 
 [ER-Force Open Source](https://github.com/robotics-erlangen/framework)

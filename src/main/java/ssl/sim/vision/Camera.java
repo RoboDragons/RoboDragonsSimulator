@@ -4,6 +4,7 @@ import org.apache.commons.math3.geometry.euclidean.threed.Rotation;
 import org.apache.commons.math3.geometry.euclidean.threed.Vector3D;
 import org.apache.commons.math3.geometry.euclidean.twod.Vector2D;
 import ssl.sim.core.World;
+import ssl.sim.physics.ConvexPolygon;
 import ssl.sim.robot.Robot;
 
 import java.util.ArrayList;
@@ -40,6 +41,8 @@ public class Camera {
     public double robotDropProbability = 0.0;
     public double latency = 0.0;
     public double overlap = 0.25;
+    /** If set, the ball is not detected while a robot or a wall is in the line of sight to its centre. */
+    public boolean ballOcclusion = false;
     private final Random random = new Random(id());
     private int frameNumber;
 
@@ -99,9 +102,10 @@ public class Camera {
         var b = world.ball();
         if (inCoverage(b.x(), b.y()) && random.nextDouble() >= ballDropProbability) {
             double[] px = project(b.position());
-            if (px != null) {
+            if (px != null && !(ballOcclusion && isOccluded(world, b.position()))) {
                 double bn = ballNoiseMm >= 0 ? ballNoiseMm : positionNoiseMm;
-                balls.add(new BallDetection(0.95, (b.x() * 1000) + noise(bn), (b.y() * 1000) + noise(bn),
+                Vector2D seen = projectToField(b.position(), b.radius());
+                balls.add(new BallDetection(0.95, (seen.getX() * 1000) + noise(bn), (seen.getY() * 1000) + noise(bn),
                         0, px[0], px[1]));
             }
         }
@@ -115,6 +119,48 @@ public class Camera {
             (r.team == Robot.Team.YELLOW ? yellow : blue).add(d);
         }
         return new DetectionFrame(frameNumber++, time, time + latency, id, balls, yellow, blue);
+    }
+
+    /**
+     * Position a monocular camera reports for a ball: it assumes the ball lies on the field, so the line of sight is
+     * followed down to the height of a resting ball's centre. For a ball on the ground this is its true position.
+     * The point must be below the camera.
+     */
+    private Vector2D projectToField(Vector3D p, double ballRadius) {
+        double s = (position.getZ() - ballRadius) / (position.getZ() - p.getZ());
+        return new Vector2D(position.getX() + s * (p.getX() - position.getX()),
+                position.getY() + s * (p.getY() - position.getY()));
+    }
+
+    /** True if a robot or a wall blocks the line of sight from the camera to {@code target}. */
+    private boolean isOccluded(World world, Vector3D target) {
+        for (Robot r : world.robots()) {
+            ConvexPolygon hull = r.shape().hull().transform(r.x(), r.y(), r.heading());
+            if (blocks(hull, r.specs().height, target)) return true;
+        }
+        for (ConvexPolygon wall : world.field().walls()) {
+            if (blocks(wall, world.field().wallHeight, target)) return true;
+        }
+        return false;
+    }
+
+    /** Does the segment camera -> target pass through the upright prism over {@code base} from z = 0 to {@code top}? */
+    private boolean blocks(ConvexPolygon base, double top, Vector3D target) {
+        Vector3D d = target.subtract(position);
+        // parameter range [t0, t1] of the segment that lies inside all bounding planes (Cyrus-Beck clipping)
+        double t0 = 0, t1 = 1;
+        if (d.getZ() < 0) t0 = Math.max(t0, (top - position.getZ()) / d.getZ());
+        else if (position.getZ() > top) return false;
+        Vector2D[] v = base.vertices();
+        for (int i = 0; i < v.length && t0 < t1; i++) {
+            Vector2D n = base.edgeNormal(i);
+            double dist = n.getX() * (position.getX() - v[i].getX()) + n.getY() * (position.getY() - v[i].getY());
+            double rate = n.getX() * d.getX() + n.getY() * d.getY();
+            if (rate < 0) t0 = Math.max(t0, -dist / rate);
+            else if (rate > 0) t1 = Math.min(t1, -dist / rate);
+            else if (dist > 0) return false;
+        }
+        return t0 < t1;
     }
 
     private double noise(double sigma) { return sigma == 0 ? 0 : random.nextGaussian() * sigma; }

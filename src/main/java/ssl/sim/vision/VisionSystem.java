@@ -48,6 +48,7 @@ public class VisionSystem {
             c.robotDropProbability = cfg.robotDropProbability;
             c.latency = cfg.latencySeconds;
             c.overlap = cfg.overlapMeters;
+            c.ballOcclusion = cfg.ballOcclusion;
             vs.cameras.add(c);
         }
         return vs;

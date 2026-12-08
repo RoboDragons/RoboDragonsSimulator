@@ -70,6 +70,8 @@ public class SimConfig {
         public double orientationNoiseMrad = 3.0;
         public double ballDropProbability = 0.0;
         public double robotDropProbability = 0.0;
+        /** The ball is not detected while a robot or a wall hides it from the camera ("Realistic" preset). */
+        public boolean ballOcclusion = false;
         public double latencySeconds = 0.0; // real delay before a frame is published (0 = none)
         /** Extra field area [m] around each camera's share that it still reports (overlap). */
         public double overlapMeters = 0.25;
@@ -111,6 +113,7 @@ public class SimConfig {
         cameras.orientationNoiseMrad = phiNoise;
         cameras.ballDropProbability = ballDrop;
         cameras.robotDropProbability = robotDrop;
+        cameras.ballOcclusion = realism.trim().equalsIgnoreCase("realistic");
         network.robotCommandLoss = cmdLoss;
         network.commandDelaySeconds = cmdDelay;
         robot.rotationError = rotErr;

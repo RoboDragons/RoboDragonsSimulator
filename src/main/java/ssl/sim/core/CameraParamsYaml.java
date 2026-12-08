@@ -15,7 +15,8 @@ public final class CameraParamsYaml {
 
     /** Not written: these come from the realism preset ({@code count} is given by the number of positions). */
     private static final Set<String> EXCLUDED = Set.of("count", "frequencyHz", "latencySeconds", "positionNoiseMm",
-            "ballNoiseMm", "orientationNoiseMrad", "ballDropProbability", "robotDropProbability");
+            "ballNoiseMm", "orientationNoiseMrad", "ballDropProbability", "robotDropProbability",
+            "ballOcclusion");
 
     /** Field name -> "description [unit]". */
     static final Map<String, String> DOC = new LinkedHashMap<>();
@@ -31,6 +32,7 @@ public final class CameraParamsYaml {
         DOC.put("orientationNoiseMrad", "Robot orientation noise (standard deviation) [mrad]");
         DOC.put("ballDropProbability", "Probability that the ball is missing in a frame [-]");
         DOC.put("robotDropProbability", "Probability that a robot is missing in a frame [-]");
+        DOC.put("ballOcclusion", "Whether robots and walls can hide the ball from a camera [-]");
         DOC.put("latencySeconds", "Delay between capture and publication of a frame [s]");
         DOC.put("overlapMeters", "Extra field area around a camera's area that it still reports [m]");
         DOC.put("positions", "Camera placement, one entry per camera, looking straight down (delete for the automatic layout):\n"
