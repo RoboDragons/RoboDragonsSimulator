@@ -51,10 +51,10 @@ Wheels: purple, brighter when faster. `--demo` runs a scripted dribble + kick of
 
 ## Ball handling model (dribbler / chipper / kicker)
 Layout (all derived in `RobotSpecs`, robot frame x forward, z up) for the held ball:
-- the ball centre sits at `holdX() = centerToDribbler + R(1 - 2*ballCoverage)`: **20 % of its diameter is inside the convex hull when seen from above** (`topViewCoverage()`);
-- the **roller is above the kick devices**: it touches the ball behind/above the centre (`rollerContactAngleDeg`, default 30 deg);
-- the **chipper plate** (ramp) touches it behind/below the centre (`chipperContactAngleDeg`, 40 deg), the straight kicker plate sits at centre height between them;
-- `validateLayout()` checks the 20 % rule, that no device sticks out of the hull and that the roller is above chipper and kicker.
+- the held ball centre sits at `compressedHoldX() = centerToDribbler + R(1 - 2*ballCoverage)`: **20 % of its diameter is inside the convex hull when seen from above** (`maxTopViewCoverage()`);
+- the **roller is above the kick devices**: it touches the ball behind/above the centre (`rollerContactAngleDeg`, default 43 deg);
+- the **chipper plate** (ramp) touches it behind/below the centre (`chipperContactAngleDeg`, 30 deg), the straight kicker plate sits at centre height between them;
+- `validateLayout()` checks the 20 % rule (roller extended and retracted), that with the roller retracted no device sticks out of the front face, that the extended roller stays within the robot diameter and that the roller is above chipper and kicker.
 
 Physics: roller, chipper plate and ground are separate penalty contacts with Coulomb friction on the full slip (spin included).
 - **3-point hold** (roller + chipper + ground) and **2-point hold** (`chipperEnabled: false`, roller + ground) both come out of the simulation, and `DribblerStatics` solves the same static force balance analytically
@@ -68,9 +68,9 @@ Physics: roller, chipper plate and ground are separate penalty contacts with Cou
   centre line (`Robot.applyBallReaction`; dribbler, side catches, kicker, chipper). A slightly offset pair (up to 1 cm, 1 m/s each) then neither spins nor slides past; the drive controllers are unchanged.
 - Ball-wall friction: `ball.muWall` (default 0.05) so that a spinning dribbler can pull a ball off a wall.
 
-## Roller damper (optional, `robot.rollerDamperEnabled`, default off)
+## Roller damper (`robot.rollerDamperEnabled`, default on)
 The roller can retract rearwards on a spring (preload `rollerPreload`, `rollerSpringK`), damper (`rollerDampingC`) and stroke (`rollerStroke`).
-To keep the 20 % rule even when fully retracted the nominal hold position moves forward by the stroke; the chipper plate and kicker plate stay at the compressed position.
+The extended roller sticks a few millimetres out of the flat front face and is then the front of the convex hull; the hull shrinks as the roller retracts, so the 20 % rule holds in both positions. With the roller extended the ball is first touched further out, and the pull of the running roller draws it in until it rests against the chipper plate (soft spring, a few millimetres of stroke). The chipper plate (tip about 1 mm above the ground) and the kicker plate are placed for that retracted position.
 Comparison (spin in place, curves, pass reception, reversing): `./gradlew test --tests "*DamperStudy*" -Dstudy=true -i`.
 
 ## Velocity tracking study

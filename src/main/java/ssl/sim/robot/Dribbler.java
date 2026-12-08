@@ -29,9 +29,9 @@ public class Dribbler implements RobotComponent {
     private final double radius, nominalAxisX, nominalAxisZ, halfLength;
     // hinged damper: roller axis relative to the hinge at rest (x forward, z up) and its length; armLength 0 = straight slide
     private final double armX, armZ, armLength;
-    private boolean sinking;
+    private boolean sinking; // after a hard hit (rollerSinkSpeed > 0): reduced rubber friction
     private double lastContactTime = -1;
-    private static final double SINK_RELEASE_TIME = 0.1; // [s] without ball contact before the roller holds rigidly again // the roller is free to sink back (rollerSinkSpeed > 0: only after a hard hit)
+    private static final double SINK_RELEASE_TIME = 0.1; // [s] without ball contact before a hard hit is over
     private double slide, slideVel; // retraction of the roller from its nominal position along its path (arc length) [m], [m/s]
     private double omega;       // roller angular velocity about the robot's +y axis [rad/s]
     private double targetRpm;
@@ -133,8 +133,9 @@ public class Dribbler implements RobotComponent {
             Vector3D f = BallContacts.resolve(ball, n, depth, surfaceVel, mat, dt,
                     axisDir.crossProduct(n).normalize(), radius * radius / (rollerInertia + motor.rotorInertia));
             axialForce = new Vector2D(f.getX(), f.getY()).dotProduct(robot.rotateToWorld(1, 0));
-            if (specs.rollerDamperEnabled && specs.rollerSinkSpeed > 0 && !sinking) {
-                // the roller only sinks back on a hard hit: the ball approaches the roller faster than rollerSinkSpeed
+            // judged on the first contact only: the roller itself draws a caught ball in up to the stop, which is not a hit
+            if (specs.rollerDamperEnabled && specs.rollerSinkSpeed > 0 && !sinking && robot.time() - lastContactTime > SINK_RELEASE_TIME) {
+                // hard hit: the ball approaches the roller faster than rollerSinkSpeed (the rubber then grips less, see above)
                 Vector3D bv = ball.velocity();
                 Vector2D rel = new Vector2D(bv.getX(), bv.getY()).subtract(robot.velocityAt(contactXY));
                 double approach = -rel.dotProduct(robot.rotateToWorld(1, 0)); // towards the robot, positive
@@ -145,7 +146,7 @@ public class Dribbler implements RobotComponent {
                 if (DEBUG_SINK && approach > 0.05) System.out.printf(java.util.Locale.ROOT, "[sink] t=%.3f approach=%.3f surface=%.3f effective=%.3f sink=%b%n",
                         robot.time(), approach, Math.abs(omega) * radius, effective, sinking);
             }
-            if (specs.rollerDamperEnabled && (specs.rollerSinkSpeed <= 0 || sinking)) {
+            if (specs.rollerDamperEnabled) {
                 // axial part goes through the slider (and its spring/damper) to the robot, lateral part directly
                 Vector2D fxy = new Vector2D(f.getX(), f.getY());
                 double fx = fxy.dotProduct(robot.rotateToWorld(1, 0)), fy = fxy.dotProduct(robot.rotateToWorld(0, 1));
@@ -161,10 +162,9 @@ public class Dribbler implements RobotComponent {
             contactNormalForce = f.dotProduct(n);
             ball.markTouched(robot, robot.time());
         }
-        if (specs.rollerDamperEnabled && (specs.rollerSinkSpeed <= 0 || sinking)) {
+        if (specs.rollerDamperEnabled) {
             stepSlider(robot, axisX, ballFx, ballFz, path, dt);
-            // back on the stop and the ball has left the roller for a moment: held rigidly again until the next hard hit
-            // (while the ball stays pressed against the roller after the hit, e.g. the robot keeps pushing, it stays released)
+            // roller extended again and the ball has left it for a moment: the hard hit is over
             if (specs.rollerSinkSpeed > 0 && slide <= 0 && slideVel <= 0 && robot.time() - lastContactTime > SINK_RELEASE_TIME) sinking = false;
         }
         double j = rollerInertia + motor.rotorInertia;

@@ -68,9 +68,10 @@ public class RobotSpecs {
     public double rotationError = 0;
 
     // ---- ball handling geometry (robot frame: x forward, z up) -------------------------------------
-    // The ball is held with its centre at holdX(): its rear is ballCoverage * diameter inside the convex hull
-    // (SSL rule: at most 20 % of the ball may be covered when seen from above). Roller and chipper plate are
-    // placed so that they touch the held ball at the given contact angles:
+    // With the roller pushed back to its rigid stop the ball centre is at compressedHoldX(): its rear is ballCoverage * diameter
+    // inside the convex hull (SSL rule: at most 20 % of the ball may be covered when seen from above). With the roller extended
+    // the ball is first touched at holdX(), further out; the extended roller sticks out of the flat front face and is then the
+    // front of the hull, which shrinks again as the roller retracts. Roller and chipper plate touch the ball at the given contact angles:
     //   roller  : behind/above the ball centre, normal pointing forward-down at rollerContactAngleDeg above horizontal
     //   chipper : behind/below the ball centre, normal pointing forward-up at chipperContactAngleDeg below horizontal
     // The roller is therefore always above the kick devices (chipper plate and straight kicker plate).
@@ -78,23 +79,33 @@ public class RobotSpecs {
     public double ballCoverage = 0.20;
     public double rollerRadius = 0.010;
     public double rollerHalfLength = 0.030;
-    public double rollerContactAngleDeg = 30;
+    /**
+     * While the roller is the front of the hull the coverage is (R + r)(1 - cos angle) / 2R wherever the roller is, so this angle
+     * must not exceed about 43.4 deg; at 43 deg the retracted roller is just level with the front face and the chipper tip.
+     */
+    public double rollerContactAngleDeg = 43;
     public boolean chipperEnabled = true;
-    public double chipperContactAngleDeg = 40;
-    public double chipperPlateLength = 0.012;
-    public double chipperTipExtension = 0.004;
+    /**
+     * The chipper plate reaches down to just above the ground (tip about 1 mm high) without leaving the hull: with the tip that low,
+     * a contact angle above about 30 deg would put the tip in front of the hull face.
+     */
+    public double chipperContactAngleDeg = 30;
+    public double chipperPlateLength = 0.006;
+    public double chipperTipExtension = 0.0113;
     public double notchHalfWidth = 0.0325;
     /**
      * Half distance between the side catches: the parts of the hull on both sides of the dribbler notch whose inner faces can
      * touch the ball laterally. Independent of the notch width used for the kicker / chipper plates; a value >= radius removes them.
      */
     public double sideCatchHalfWidth = 0.0325;
-    // optional front-back damper of the roller (spring + damper + stroke); the roller can retract rearwards
-    public boolean rollerDamperEnabled = false;
+    // front-back damper of the roller (spring + damper + stroke); the roller can retract rearwards by a few millimetres up to a
+    // rigid stop. At that stop the ball is covered by ballCoverage; with the roller extended it is covered less.
+    public boolean rollerDamperEnabled = true;
     public double rollerStroke = 0.003;
-    public double rollerSpringK = 3000;
-    public double rollerPreload = 1.0;
-    public double rollerDampingC = 20;
+    /** Soft enough that the pull of the running roller (about 0.9 N) draws the held ball in up to the rigid stop. */
+    public double rollerSpringK = 100;
+    public double rollerPreload = 0.4;
+    public double rollerDampingC = 5.3;
     public double rollerSlideMass = 0.03;
     /**
      * Hinged roller damper: distance of the hinge below the roller axis [m]; the roller assembly swings rearwards about the hinge
@@ -103,11 +114,11 @@ public class RobotSpecs {
     public double rollerPivotDepth = 0.0;
     /** Hinged roller damper: hinge position along the robot's x axis relative to the roller axis, forward positive [m]. */
     public double rollerPivotX = 0.0;
-    /** With the roller damper: the roller only sinks back when the ball hits it faster than this [m/s] (0 = always free). */
+    /** With the roller damper: a hit faster than this [m/s] counts as a hard hit, see rollerSinkFrictionScale (0 = never). */
     public double rollerSinkSpeed = 0.0;
-    /** Share of the roller surface speed added to the hit speed when deciding whether the roller sinks [-] (0 = hit speed only). */
+    /** Share of the roller surface speed added to the hit speed when deciding whether a hit is hard [-] (0 = hit speed only). */
     public double rollerSinkSpinFactor = 0.0;
-    /** Factor on the roller rubber friction while the roller is pushed back after a hard hit [-] (1 = unchanged). */
+    /** Factor on the roller rubber friction after a hard hit, until the ball has left the roller [-] (1 = unchanged). */
     public double rollerSinkFrictionScale = 1.0;
     /** Dribbler motor torque constant [Nm/A] (= back-EMF constant [V s/rad]). */
     public double dribblerMotorKt = 0.0095;
@@ -144,7 +155,7 @@ public class RobotSpecs {
     public double kickerPlateThickness = 0.006;
     public double kickerPlateHeight = 0.008;
 
-    /** Ball centre x when held (top view: ballCoverage * diameter of the ball lies inside the convex hull). */
+    /** Ball centre x when touching the extended roller (equals compressedHoldX() without a damper). */
     public double holdX() { return centerToDribbler + BALL_RADIUS * (1 - 2 * nominalCoverage()); }
 
     /**
@@ -152,21 +163,51 @@ public class RobotSpecs {
      * that even a fully retracted roller (ball pushed back by the stroke) covers at most {@code ballCoverage}.
      */
     public double nominalCoverage() {
-        // a roller that only sinks on a hard hit (rollerSinkSpeed > 0) keeps the held ball where it is without a damper;
-        // the coverage then exceeds ballCoverage only momentarily while the roller is pushed back
-        return ballCoverage - (rollerDamperEnabled && rollerSinkSpeed <= 0 ? rollerStroke / (2 * BALL_RADIUS) : 0);
+        // also for a roller that only sinks on a hard hit (rollerSinkSpeed > 0): the rigid stop must never let the ball in
+        // deeper than ballCoverage
+        return ballCoverage - heldBallTravel() / (2 * BALL_RADIUS);
     }
 
-    /** Largest coverage the ball can reach (roller fully retracted). */
+    /**
+     * How far the held ball moves rearwards while the roller retracts from its extended position to the rigid stop. For a straight
+     * slide this is the stroke; a hinged roller also drops a little on its arc, so the ball (which stays on the ground) moves less.
+     */
+    public double heldBallTravel() {
+        if (!rollerDamperEnabled) return 0;
+        if (rollerPivotDepth <= 0) return rollerStroke;
+        double ax = -rollerPivotX, az = rollerPivotDepth, p = rollerStroke / Math.hypot(ax, az);
+        double back = rollerRetraction();
+        double drop = az - ax * Math.sin(p) - az * Math.cos(p);      // downward movement of the roller axis
+        double d = BALL_RADIUS + rollerRadius, a = Math.toRadians(rollerContactAngleDeg);
+        double dz = d * Math.sin(a) - drop;                          // roller axis above the ball centre when retracted
+        return d * Math.cos(a) + back - Math.sqrt(d * d - dz * dz);
+    }
+
+    /** Rearward movement of the roller axis between the extended position and the rigid stop. */
+    private double rollerRetraction() {
+        if (!rollerDamperEnabled) return 0;
+        if (rollerPivotDepth <= 0) return rollerStroke;
+        double ax = -rollerPivotX, az = rollerPivotDepth, p = rollerStroke / Math.hypot(ax, az);
+        return ax - ax * Math.cos(p) + az * Math.sin(p);
+    }
+
+    /** Front of the roller at its extended position. */
+    public double rollerFrontX() { return rollerAxisX() + rollerRadius; }
+
+    /** Front of the roller at the rigid stop. */
+    public double retractedRollerFrontX() { return rollerFrontX() - rollerRetraction(); }
+
+    /** Coverage at the rigid stop or with the roller extended, whichever is larger. */
     public double maxTopViewCoverage() {
-        return topViewCoverage() + (rollerDamperEnabled ? rollerStroke / (2 * BALL_RADIUS) : 0);
+        double hull = Math.max(centerToDribbler, retractedRollerFrontX());
+        return Math.max(topViewCoverage(), (hull - (compressedHoldX() - BALL_RADIUS)) / (2 * BALL_RADIUS));
     }
 
     public double rollerAxisX() { return holdX() - (BALL_RADIUS + rollerRadius) * Math.cos(Math.toRadians(rollerContactAngleDeg)); }
 
     public double rollerAxisZ() { return BALL_RADIUS + (BALL_RADIUS + rollerRadius) * Math.sin(Math.toRadians(rollerContactAngleDeg)); }
 
-    /** Ball centre x when the roller is fully retracted (= holdX() without a damper). */
+    /** Ball centre x when the roller is fully retracted: ballCoverage of the diameter is inside the hull (seen from above). */
     public double compressedHoldX() { return centerToDribbler + BALL_RADIUS * (1 - 2 * ballCoverage); }
 
     /** Point where the chipper plate surface touches the ball at the compressed hold position (x, z). */
@@ -197,19 +238,25 @@ public class RobotSpecs {
     /** x of the floor of the dribbler notch, behind the roller. */
     public double notchFloorX() { return rollerAxisX() - rollerRadius - 0.005; }
 
-    /** Fraction of the ball diameter inside the convex hull (seen from above) when the ball is held. */
-    public double topViewCoverage() { return (centerToDribbler - (holdX() - BALL_RADIUS)) / (2 * BALL_RADIUS); }
+    /**
+     * Fraction of the ball diameter inside the convex hull (seen from above) when the ball touches the extended roller. The hull
+     * front is the flat face or the roller, whichever is further out.
+     */
+    public double topViewCoverage() {
+        return (Math.max(centerToDribbler, rollerFrontX()) - (holdX() - BALL_RADIUS)) / (2 * BALL_RADIUS);
+    }
 
-    /** Frontmost x of any device (roller, chipper plate, kicker plate); must not exceed the hull face. */
+    /** Frontmost x of any device with the roller at the rigid stop; must not exceed the flat front face. */
     public double frontmostDeviceX() {
-        return Math.max(rollerAxisX() + rollerRadius, Math.max(chipperEnabled ? chipperTip()[0] : -1, kickerFrontX()));
+        return Math.max(retractedRollerFrontX(), Math.max(chipperEnabled ? chipperTip()[0] : -1, kickerFrontX()));
     }
 
     /** Human-readable layout problems (empty if the layout is consistent). */
     public java.util.List<String> validateLayout() {
         java.util.List<String> p = new java.util.ArrayList<>();
         if (maxTopViewCoverage() > 0.2 + 1e-9) p.add("ball covered more than 20 % from above");
-        if (frontmostDeviceX() > centerToDribbler + 1e-9) p.add("a device sticks out of the convex hull");
+        if (frontmostDeviceX() > centerToDribbler + 1e-9) p.add("a device sticks out of the front face with the roller retracted");
+        if (Math.hypot(rollerFrontX(), rollerHalfLength) > radius + 1e-9) p.add("the extended roller leaves the robot diameter");
         if (chipperEnabled && rollerAxisZ() - rollerRadius <= chipperTop()[1])
             p.add("roller is not above the chipper plate");
         if (rollerAxisZ() - rollerRadius <= kickerCenterZ() + kickerPlateHeight / 2)

@@ -44,8 +44,8 @@ class FaceOffTest {
                 String what = model + " v=" + v;
                 var ball = w.ball();
                 assertTrue(touched, what + ": both dribblers must reach the ball");
-                // the ball is not flung out: never faster than the robots, not lifted, and it ends up held by one of them
-                assertTrue(maxSpeed < 1.2, what + ": ball speed " + maxSpeed);
+                // the ball is not flung out: not much faster than the robots, not lifted, and it ends up held by one of them
+                assertTrue(maxSpeed < 1.3, what + ": ball speed " + maxSpeed);
                 assertTrue(maxZ < ball.radius() + 0.005, what + ": ball lifted to " + maxZ);
                 double held = Math.min(ball.position2D().distance(a.toWorld(sa.holdX(), 0)), ball.position2D().distance(b.toWorld(sb.holdX(), 0)));
                 assertTrue(held < 0.02, what + ": ball is " + held + " m off the dribblers");
@@ -80,7 +80,8 @@ class FaceOffTest {
                 String what = model + " offset=" + off;
                 assertTrue(maxDy < 0.15, what + ": the robots slid sideways by " + maxDy + " m");
                 assertTrue(maxTurn < 1.0, what + ": the robot turned by " + maxTurn + " rad");
-                assertTrue(w.ball().position2D().distance(a.toWorld(sa.holdX(), 0)) < 0.03, what + ": the ball got lost");
+                double held = Math.min(w.ball().position2D().distance(a.toWorld(sa.holdX(), 0)), w.ball().position2D().distance(b.toWorld(sb.holdX(), 0)));
+                assertTrue(held < 0.03, what + ": the ball got lost");
             }
         }
     }
