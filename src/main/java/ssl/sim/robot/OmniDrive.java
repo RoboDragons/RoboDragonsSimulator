@@ -14,6 +14,8 @@ public class OmniDrive implements RobotComponent {
     private final boolean erForce;
     private double lastCommandTime = Double.NEGATIVE_INFINITY;
     private double holdAccF, holdAccR; // integral part of the standing-still controller (forward / right acceleration) [m/s^2]
+    private static final double HOLD_ENGAGE_SPEED = 0.05; // [m/s] below this a stopped robot starts holding its position
+    private boolean holding;
     private final org.apache.commons.math3.linear.RealMatrix coupling, couplingPinv;
 
     public OmniDrive(RobotSpecs specs) {
@@ -151,7 +153,12 @@ public class OmniDrive implements RobotComponent {
         aW += specs.rotationError * aF;
         // commanded to stand still (and not fast): the wheels hold the robot against a push with their full grip and an integral
         // term removes the creep of the pure velocity loop; pushing is limited by the (smaller) speed-up limit instead
-        boolean hold = Math.hypot(dF, dL) < 0.02 && Math.abs(dW) < 0.1 && Math.hypot(vF, vR) < 1.0 && Math.abs(w) < 3.0;
+        // it engages only once the robot is (almost) at rest, so that stopping from a drive uses the brake limit, and then stays
+        // engaged while a push moves the robot
+        boolean still = Math.hypot(dF, dL) < 0.02 && Math.abs(dW) < 0.1;
+        double speed2D = Math.hypot(vF, vR);
+        holding = still && speed2D < 1.0 && Math.abs(w) < 3.0 && (holding || speed2D < HOLD_ENGAGE_SPEED);
+        boolean hold = holding;
         double tractionAcc = specs.wheelMuTraction * Ball.G;
         if (hold) {
             double ki = k / 0.02;
